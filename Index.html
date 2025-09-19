@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>P.K Load Calculator</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    body { font-family: Arial, sans-serif; padding: 20px; background: #f0f0f0; }
+    h2 { color: #2c3e50; }
+    input, select, button { margin: 8px 0; padding: 10px; width: 100%; box-sizing: border-box; }
+    .section { background: #fff; padding: 16px; margin-bottom: 20px; border-radius: 8px; box-shadow: 0 0 5px #ccc; }
+    button { background-color: #2980b9; color: white; border: none; border-radius: 4px; }
+    button:hover { background-color: #3498db; }
+    label { display: block; margin-top: 10px; }
+  </style>
+</head>
+<body>
+
+  <h2>🏗️ P.K Load Calculator</h2>
+
+  <!-- Beam Section -->
+  <div class="section">
+    <h3>Beam Reinforcement Design</h3>
+    <input type="number" id="beamSpan" placeholder="Beam Span (m)">
+    <input type="number" id="beamLoad" placeholder="Point Load (kN)">
+    <input type="number" id="beamDepth" placeholder="Effective Depth (mm)">
+    <select id="beamBarSize">
+      <option value="113">Y12 (113 mm²)</option>
+      <option value="201">Y16 (201 mm²)</option>
+      <option value="314">Y20 (314 mm²)</option>
+    </select>
+    <button onclick="calculateBeam()">Calculate Beam</button>
+    <p id="beamResult"></p>
+  </div>
+
+  <!-- Column Section -->
+  <div class="section">
+    <h3>Column Design</h3>
+    <input type="number" id="fck" placeholder="Concrete Strength fck (MPa)">
+    <input type="number" id="colLoad" placeholder="Axial Load P (kN)">
+    <input type="number" id="colWidth" placeholder="Column Width (mm)">
+    <input type="number" id="colDepth" placeholder="Column Depth (mm)">
+    <input type="number" id="colHeight" placeholder="Effective Height (mm)">
+    <select id="colBarSize">
+      <option value="113">Y12 (113 mm²)</option>
+      <option value="201">Y16 (201 mm²)</option>
+      <option value="314">Y20 (314 mm²)</option>
+    </select>
+    <label><input type="checkbox" id="applySafety"> Apply Safety Factors</label>
+    <button onclick="calculateColumn()">Calculate Column</button>
+    <p id="columnResult"></p>
+  </div>
+
+  <!-- Wind Load Section -->
+  <div class="section">
+    <h3>Wind Load Calculation</h3>
+    <select id="windZone">
+      <option value="30">Jos (30 m/s)</option>
+      <option value="35">Lagos (35 m/s)</option>
+      <option value="40">Kano (40 m/s)</option>
+    </select>
+    <button onclick="calculateWind()">Calculate Wind Load</button>
+    <p id="windResult"></p>
+  </div>
+
+  <script>
+    function calculateBeam() {
+      const span = parseFloat(document.getElementById('beamSpan').value);
+      const load = parseFloat(document.getElementById('beamLoad').value);
+      const depth = parseFloat(document.getElementById('beamDepth').value);
+      const barArea = parseFloat(document.getElementById('beamBarSize').value);
+      const fy = 460;
+      const z = 0.95 * depth;
+
+      if (isNaN(span) || isNaN(load) || isNaN(depth)) {
+        document.getElementById('beamResult').innerText = "Please enter valid beam inputs.";
+        return;
+      }
+
+      const M = (load * span) / 4;
+      const As = (M * 1_000_000) / (0.87 * fy * z);
+      const barsNeeded = Math.ceil(As / barArea);
+
+      document.getElementById('beamResult').innerHTML = `
+        Max Moment: ${M.toFixed(2)} kNm<br>
+        Required Steel Area: ${As.toFixed(2)} mm²<br>
+        Bars Needed (${barArea} mm²): ${barsNeeded}
+      `;
+    }
+
+    function calculateColumn() {
+      const fck = parseFloat(document.getElementById('fck').value);
+      const load = parseFloat(document.getElementById('colLoad').value);
+      const width = parseFloat(document.getElementById('colWidth').value);
+      const depth = parseFloat(document.getElementById('colDepth').value);
+      const height = parseFloat(document.getElementById('colHeight').value);
+      const barArea = parseFloat(document.getElementById('colBarSize').value);
+      const applySafety = document.getElementById('applySafety').checked;
+
+      if (isNaN(fck) || isNaN(load) || isNaN(width) || isNaN(depth) || isNaN(height) || isNaN(barArea)) {
+        document.getElementById("columnResult").innerText = "Please enter valid column inputs.";
+        return;
+      }
+
+      const Ac = (width * depth) / 1_000_000;
+      const gammaC = applySafety ? 1.5 : 1.0;
+      const gammaS = applySafety ? 1.15 : 1.0;
+      const fy = 460 / gammaS;
+      const fcd = (0.4 * fck) / gammaC;
+
+      const capacity = fcd * Ac * 1_000;
+      const slenderness = height / Math.min(width, depth);
+      const slenderText = slenderness > 12 ? "Slender Column" : "Short Column";
+
+      const As = ((load - capacity) * 1_000) / (0.87 * fy);
+      const barsNeeded = As > 0 ? Math.ceil(As / barArea) : 0;
+
+      document.getElementById("columnResult").innerHTML = `
+        Axial Capacity: ${capacity.toFixed(2)} kN<br>
+        Slenderness Ratio: ${slenderness.toFixed(2)} → ${slenderText}<br>
+        Required Steel Area: ${As.toFixed(2)} mm²<br>
+        Bars Needed (${barArea} mm²): ${barsNeeded}
+      `;
+    }
+
+    function calculateWind() {
+      const V = parseFloat(document.getElementById('windZone').value);
+      const P = 0.613 * V * V;
+      document.getElementById('windResult').innerText = `Wind Pressure: ${P.toFixed(2)} N/m²`;
+    }
+  </script>
+
+</body>
+</html>
